@@ -24,16 +24,30 @@ export default function GuestTable({ guests: initialGuests, baseUrl }: { guests:
   const [filter, setFilter] = useState<RsvpStatus | "todos" | "seguimiento">("todos");
   const [search, setSearch] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [statusSort, setStatusSort] = useState<"asc" | "desc" | null>(null);
+
+  function toggleStatusSort() {
+    setStatusSort((prev) => (prev === "asc" ? "desc" : prev === "desc" ? null : "asc"));
+  }
 
   const filtered = useMemo(() => {
-    return guests.filter((g) => {
+    const result = guests.filter((g) => {
       const matchesSearch = g.full_name.toLowerCase().includes(search.toLowerCase());
       if (!matchesSearch) return false;
       if (filter === "todos") return true;
       if (filter === "seguimiento") return g.status === "pendiente" && daysSince(g.created_at) >= 7;
       return g.status === filter;
     });
-  }, [guests, filter, search]);
+
+    if (statusSort) {
+      result.sort((a, b) => {
+        const cmp = STATUS_LABEL[a.status].localeCompare(STATUS_LABEL[b.status]);
+        return statusSort === "asc" ? cmp : -cmp;
+      });
+    }
+
+    return result;
+  }, [guests, filter, search, statusSort]);
 
   function linkFor(slug: string) {
     return `${baseUrl}/invite/${slug}`;
@@ -78,7 +92,18 @@ export default function GuestTable({ guests: initialGuests, baseUrl }: { guests:
           <tr className="text-left text-neutral-500 border-b border-neutral-100">
             <th className="p-3">Nombre</th>
             <th className="p-3">Contacto</th>
-            <th className="p-3">Estado</th>
+            <th className="p-3">
+              <button
+                type="button"
+                onClick={toggleStatusSort}
+                className="flex items-center gap-1 hover:text-emerald-mid"
+              >
+                Estado
+                <span className="text-[10px] text-neutral-400">
+                  {statusSort === "asc" ? "▲" : statusSort === "desc" ? "▼" : "↕"}
+                </span>
+              </button>
+            </th>
             <th className="p-3">Días sin respuesta</th>
             <th className="p-3">Link</th>
             <th className="p-3"></th>
