@@ -1,5 +1,10 @@
 export type RsvpStatus = "pendiente" | "confirmado" | "no_asiste";
 
+export interface GuestGroup {
+  id: string;
+  name: string;
+}
+
 export interface Guest {
   id: string;
   slug: string;
@@ -11,4 +16,5 @@ export interface Guest {
   responded_at: string | null;
   notes: string | null;
   created_at: string;
+  group_id: string | null;
 }

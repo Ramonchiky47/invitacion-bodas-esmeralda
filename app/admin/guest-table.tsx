@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { Guest, RsvpStatus } from "@/lib/types";
+import type { Guest, GuestGroup, RsvpStatus } from "@/lib/types";
 
 const STATUS_LABEL: Record<RsvpStatus, string> = {
   confirmado: "Asistirá",
@@ -15,13 +15,25 @@ const STATUS_COLOR: Record<RsvpStatus, string> = {
   pendiente: "bg-gold/10 text-gold",
 };
 
+const NEW_GROUP_VALUE = "__nuevo__";
+
 function daysSince(dateISO: string): number {
   return Math.floor((Date.now() - new Date(dateISO).getTime()) / 86400000);
 }
 
-export default function GuestTable({ guests: initialGuests, baseUrl }: { guests: Guest[]; baseUrl: string }) {
+export default function GuestTable({
+  guests: initialGuests,
+  baseUrl,
+  groups: initialGroups,
+}: {
+  guests: Guest[];
+  baseUrl: string;
+  groups: GuestGroup[];
+}) {
   const [guests, setGuests] = useState(initialGuests);
+  const [groups, setGroups] = useState(initialGroups);
   const [filter, setFilter] = useState<RsvpStatus | "todos" | "seguimiento">("todos");
+  const [groupFilter, setGroupFilter] = useState<string | "todos">("todos");
   const [search, setSearch] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [statusSort, setStatusSort] = useState<"asc" | "desc" | null>(null);
@@ -34,6 +46,7 @@ export default function GuestTable({ guests: initialGuests, baseUrl }: { guests:
     const result = guests.filter((g) => {
       const matchesSearch = g.full_name.toLowerCase().includes(search.toLowerCase());
       if (!matchesSearch) return false;
+      if (groupFilter !== "todos" && g.group_id !== groupFilter) return false;
       if (filter === "todos") return true;
       if (filter === "seguimiento") return g.status === "pendiente" && daysSince(g.created_at) >= 7;
       return g.status === filter;
@@ -47,7 +60,7 @@ export default function GuestTable({ guests: initialGuests, baseUrl }: { guests:
     }
 
     return result;
-  }, [guests, filter, search, statusSort]);
+  }, [guests, filter, groupFilter, search, statusSort]);
 
   function linkFor(slug: string) {
     return `${baseUrl}/invite/${slug}`;
@@ -65,6 +78,35 @@ export default function GuestTable({ guests: initialGuests, baseUrl }: { guests:
     if (res.ok) setGuests((prev) => prev.filter((g) => g.id !== guest.id));
   }
 
+  async function changeGroup(guest: Guest, value: string) {
+    if (value === NEW_GROUP_VALUE) {
+      const name = prompt("Nombre del nuevo grupo (ej. Bohemia, Familia, Colonia):");
+      if (!name?.trim()) return;
+      const res = await fetch("/api/admin/groups", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim() }),
+      });
+      if (!res.ok) return;
+      const { group } = await res.json();
+      setGroups((prev) => (prev.some((g) => g.id === group.id) ? prev : [...prev, group].sort((a, b) => a.name.localeCompare(b.name))));
+      await assignGroup(guest, group.id);
+      return;
+    }
+    await assignGroup(guest, value || null);
+  }
+
+  async function assignGroup(guest: Guest, groupId: string | null) {
+    const res = await fetch(`/api/admin/guests/${guest.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ group_id: groupId }),
+    });
+    if (res.ok) {
+      setGuests((prev) => prev.map((g) => (g.id === guest.id ? { ...g, group_id: groupId } : g)));
+    }
+  }
+
   return (
     <div className="bg-white border border-neutral-200 rounded-md overflow-hidden">
       <div className="p-4 flex flex-wrap gap-3 items-center border-b border-neutral-100">
@@ -74,6 +116,18 @@ export default function GuestTable({ guests: initialGuests, baseUrl }: { guests:
           onChange={(e) => setSearch(e.target.value)}
           className="border border-neutral-300 rounded px-3 py-1.5 text-sm flex-1 min-w-[180px]"
         />
+        <select
+          value={groupFilter}
+          onChange={(e) => setGroupFilter(e.target.value)}
+          className="border border-neutral-300 rounded px-3 py-1.5 text-sm"
+        >
+          <option value="todos">Todos los grupos</option>
+          {groups.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.name}
+            </option>
+          ))}
+        </select>
         <select
           value={filter}
           onChange={(e) => setFilter(e.target.value as typeof filter)}
@@ -91,6 +145,7 @@ export default function GuestTable({ guests: initialGuests, baseUrl }: { guests:
         <thead>
           <tr className="text-left text-neutral-500 border-b border-neutral-100">
             <th className="p-3">Nombre</th>
+            <th className="p-3">Grupo</th>
             <th className="p-3">Contacto</th>
             <th className="p-3">
               <button
@@ -116,6 +171,21 @@ export default function GuestTable({ guests: initialGuests, baseUrl }: { guests:
                 {g.full_name}
                 {g.party_size > 1 && <span className="text-neutral-400"> (+{g.party_size - 1})</span>}
               </td>
+              <td className="p-3">
+                <select
+                  value={g.group_id ?? ""}
+                  onChange={(e) => changeGroup(g, e.target.value)}
+                  className="border border-neutral-200 rounded px-2 py-1 text-xs text-neutral-600 bg-neutral-50"
+                >
+                  <option value="">Sin grupo</option>
+                  {groups.map((grp) => (
+                    <option key={grp.id} value={grp.id}>
+                      {grp.name}
+                    </option>
+                  ))}
+                  <option value={NEW_GROUP_VALUE}>+ Nuevo grupo...</option>
+                </select>
+              </td>
               <td className="p-3 text-neutral-500">
                 {g.phone && <div>{g.phone}</div>}
                 {g.email && <div>{g.email}</div>}
@@ -129,10 +199,7 @@ export default function GuestTable({ guests: initialGuests, baseUrl }: { guests:
                 {g.status === "pendiente" ? `${daysSince(g.created_at)} días` : "—"}
               </td>
               <td className="p-3">
-                <button
-                  onClick={() => copyLink(g)}
-                  className="text-emerald-mid underline text-xs"
-                >
+                <button onClick={() => copyLink(g)} className="text-emerald-mid underline text-xs">
                   {copiedId === g.id ? "¡Copiado!" : "Copiar link"}
                 </button>
               </td>
@@ -145,7 +212,7 @@ export default function GuestTable({ guests: initialGuests, baseUrl }: { guests:
           ))}
           {filtered.length === 0 && (
             <tr>
-              <td colSpan={6} className="p-6 text-center text-neutral-400">
+              <td colSpan={7} className="p-6 text-center text-neutral-400">
                 Sin resultados
               </td>
             </tr>

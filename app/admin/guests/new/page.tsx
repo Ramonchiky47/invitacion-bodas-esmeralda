@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import type { GuestGroup } from "@/lib/types";
+
+const NEW_GROUP_VALUE = "__nuevo__";
 
 export default function NewGuestPage() {
   const router = useRouter();
@@ -9,9 +12,35 @@ export default function NewGuestPage() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [partySize, setPartySize] = useState(1);
+  const [groupId, setGroupId] = useState("");
+  const [groups, setGroups] = useState<GuestGroup[]>([]);
   const [bulk, setBulk] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/admin/groups")
+      .then((res) => res.json())
+      .then((data) => setGroups(data.groups ?? []));
+  }, []);
+
+  async function handleGroupChange(value: string) {
+    if (value !== NEW_GROUP_VALUE) {
+      setGroupId(value);
+      return;
+    }
+    const name = prompt("Nombre del nuevo grupo (ej. Bohemia, Familia, Colonia):");
+    if (!name?.trim()) return;
+    const res = await fetch("/api/admin/groups", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: name.trim() }),
+    });
+    if (!res.ok) return;
+    const { group } = await res.json();
+    setGroups((prev) => (prev.some((g) => g.id === group.id) ? prev : [...prev, group].sort((a, b) => a.name.localeCompare(b.name))));
+    setGroupId(group.id);
+  }
 
   async function addOne(e: React.FormEvent) {
     e.preventDefault();
@@ -20,7 +49,7 @@ export default function NewGuestPage() {
     const res = await fetch("/api/admin/guests", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ full_name: fullName, phone, email, party_size: partySize }),
+      body: JSON.stringify({ full_name: fullName, phone, email, party_size: partySize, group_id: groupId || null }),
     });
     setLoading(false);
     if (res.ok) {
@@ -42,7 +71,13 @@ export default function NewGuestPage() {
       .filter(Boolean)
       .map((line) => {
         const [name, ph, mail, size] = line.split(",").map((p) => p?.trim());
-        return { full_name: name, phone: ph || undefined, email: mail || undefined, party_size: size ? Number(size) : 1 };
+        return {
+          full_name: name,
+          phone: ph || undefined,
+          email: mail || undefined,
+          party_size: size ? Number(size) : 1,
+          group_id: groupId || null,
+        };
       });
 
     const res = await fetch("/api/admin/guests", {
@@ -88,6 +123,22 @@ export default function NewGuestPage() {
             onChange={(e) => setEmail(e.target.value)}
             className="border border-neutral-300 rounded px-3 py-2"
           />
+          <label className="text-sm text-neutral-500 flex items-center gap-3">
+            Grupo
+            <select
+              value={groupId}
+              onChange={(e) => handleGroupChange(e.target.value)}
+              className="border border-neutral-300 rounded px-3 py-2 flex-1"
+            >
+              <option value="">Sin grupo</option>
+              {groups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+              <option value={NEW_GROUP_VALUE}>+ Nuevo grupo...</option>
+            </select>
+          </label>
           <label className="text-sm text-neutral-500">
             Número de personas incluidas
             <input
@@ -111,7 +162,7 @@ export default function NewGuestPage() {
           <h2 className="font-display text-2xl text-emerald-mid">Agregar varios a la vez</h2>
           <p className="text-sm text-neutral-500">
             Un invitado por línea: <code>Nombre, teléfono, correo, número de personas</code>. Teléfono, correo y
-            número de personas son opcionales.
+            número de personas son opcionales. El grupo que elijas arriba se aplica a toda la lista.
           </p>
           <textarea
             value={bulk}

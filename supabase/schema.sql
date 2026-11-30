@@ -22,7 +22,20 @@ create table if not exists rsvp_history (
 
 create index if not exists rsvp_history_guest_id_idx on rsvp_history(guest_id);
 
+create table if not exists guest_groups (
+  id uuid primary key default gen_random_uuid(),
+  name text unique not null,
+  created_at timestamptz not null default now()
+);
+
+alter table guests add column if not exists group_id uuid references guest_groups(id);
+
+insert into guest_groups (name)
+values ('Familia'), ('Bohemia'), ('Colonia'), ('Amigos'), ('Trabajo')
+on conflict (name) do nothing;
+
 -- Todo el acceso pasa por el backend (service role), nunca por el navegador,
 -- así que RLS se queda activado sin políticas públicas.
 alter table guests enable row level security;
 alter table rsvp_history enable row level security;
+alter table guest_groups enable row level security;
