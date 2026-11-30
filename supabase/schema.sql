@@ -1,0 +1,28 @@
+create extension if not exists pgcrypto;
+
+create table if not exists guests (
+  id uuid primary key default gen_random_uuid(),
+  slug text unique not null,
+  full_name text not null,
+  phone text,
+  email text,
+  party_size int not null default 1,
+  status text not null default 'pendiente' check (status in ('pendiente', 'confirmado', 'no_asiste')),
+  responded_at timestamptz,
+  notes text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists rsvp_history (
+  id uuid primary key default gen_random_uuid(),
+  guest_id uuid not null references guests(id) on delete cascade,
+  status text not null check (status in ('pendiente', 'confirmado', 'no_asiste')),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists rsvp_history_guest_id_idx on rsvp_history(guest_id);
+
+-- Todo el acceso pasa por el backend (service role), nunca por el navegador,
+-- así que RLS se queda activado sin políticas públicas.
+alter table guests enable row level security;
+alter table rsvp_history enable row level security;
