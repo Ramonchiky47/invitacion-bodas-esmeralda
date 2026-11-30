@@ -172,7 +172,7 @@ export default function EventForm({ initial }: { initial?: EventRecord }) {
       </div>
 
       {isEdit && (
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 flex-wrap">
           <label className="text-sm text-neutral-500">
             Fotografía
             <input type="file" accept="image/*" onChange={uploadPhoto} className="block mt-1 text-xs" />
@@ -182,6 +182,14 @@ export default function EventForm({ initial }: { initial?: EventRecord }) {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={coverPhotoUrl} alt="Fotografía del evento" className="h-14 w-14 object-cover rounded" />
           )}
+          <a
+            href={`/admin/events/${initial!.id}/preview`}
+            target="_blank"
+            rel="noreferrer"
+            className="text-emerald-mid underline text-sm ml-auto"
+          >
+            Ver vista previa →
+          </a>
         </div>
       )}
 

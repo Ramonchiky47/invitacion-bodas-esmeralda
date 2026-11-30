@@ -58,6 +58,14 @@ export default function EventsList({
             <button onClick={() => router.push(`/admin/events/${event.id}/edit`)} className="text-emerald-mid underline">
               Editar
             </button>
+            <a
+              href={`/admin/events/${event.id}/preview`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-emerald-mid underline"
+            >
+              Vista previa
+            </a>
             <button onClick={() => cloneEvent(event)} className="text-emerald-mid underline">
               Clonar
             </button>

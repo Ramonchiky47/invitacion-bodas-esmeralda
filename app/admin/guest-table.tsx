@@ -276,9 +276,14 @@ export default function GuestTable({
                 )}
               </td>
               <td className="p-3">
-                <button onClick={() => copyLink(g)} className="text-emerald-mid underline text-xs">
-                  {copiedId === g.id ? "¡Copiado!" : "Copiar link"}
-                </button>
+                <div className="flex flex-col gap-1">
+                  <button onClick={() => copyLink(g)} className="text-emerald-mid underline text-xs text-left">
+                    {copiedId === g.id ? "¡Copiado!" : "Copiar link"}
+                  </button>
+                  <a href={linkFor(g.slug)} target="_blank" rel="noreferrer" className="text-emerald-mid underline text-xs">
+                    Ver invitación
+                  </a>
+                </div>
               </td>
               <td className="p-3">
                 <button onClick={() => deleteGuest(g)} className="text-red-500 text-xs">

@@ -13,10 +13,12 @@ export default function RsvpForm({
   slug,
   initialStatus,
   primaryColor,
+  preview,
 }: {
   slug: string;
   initialStatus: RsvpStatus;
   primaryColor: string;
+  preview?: boolean;
 }) {
   const [status, setStatus] = useState<RsvpStatus>(initialStatus);
   const [saving, setSaving] = useState(false);
@@ -29,6 +31,10 @@ export default function RsvpForm({
   const locked = status === "confirmado" || status === "no_asiste";
 
   async function respond(value: RsvpStatus) {
+    if (preview) {
+      setStatus(value);
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -49,6 +55,12 @@ export default function RsvpForm({
   async function sendNote(e: React.FormEvent) {
     e.preventDefault();
     if (!note.trim()) return;
+    if (preview) {
+      setNoteSent(true);
+      setNote("");
+      setShowNoteField(false);
+      return;
+    }
     setSendingNote(true);
     setError(null);
     try {

@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import type { Metadata } from "next";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { formatDateLabel } from "@/lib/format";
 import type { EventRecord, Guest, GuestGroup, SendChannel } from "@/lib/types";
@@ -6,6 +7,21 @@ import GuestTable from "./guest-table";
 import EventSwitcher from "./event-switcher";
 
 export const dynamic = "force-dynamic";
+
+async function findSelectedEvent(eventParam: string | undefined): Promise<EventRecord | null> {
+  const events = await getEvents();
+  return events.find((e) => e.id === eventParam) ?? events[0] ?? null;
+}
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ event?: string }>;
+}): Promise<Metadata> {
+  const { event: eventParam } = await searchParams;
+  const selectedEvent = await findSelectedEvent(eventParam);
+  return { title: selectedEvent ? `Invitados · ${selectedEvent.name}` : "Invitados" };
+}
 
 async function getEvents(): Promise<EventRecord[]> {
   const { data } = await supabaseAdmin().from("events").select("*").order("created_at", { ascending: false });
