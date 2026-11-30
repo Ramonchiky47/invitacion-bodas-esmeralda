@@ -8,20 +8,22 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   return NextResponse.json({ ok: true });
 }
 
+const PATCHABLE_FIELDS = ["group_id", "channel_id"] as const;
+
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const body = await req.json().catch(() => null);
+  const body = (await req.json().catch(() => null)) ?? {};
 
-  if (!("group_id" in (body ?? {}))) {
+  const updates: Record<string, string | null> = {};
+  for (const field of PATCHABLE_FIELDS) {
+    if (field in body) updates[field] = body[field] || null;
+  }
+
+  if (Object.keys(updates).length === 0) {
     return NextResponse.json({ error: "Nada que actualizar" }, { status: 400 });
   }
 
-  const { data, error } = await supabaseAdmin()
-    .from("guests")
-    .update({ group_id: body.group_id || null })
-    .eq("id", id)
-    .select()
-    .single();
+  const { data, error } = await supabaseAdmin().from("guests").update(updates).eq("id", id).select().single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ guest: data });

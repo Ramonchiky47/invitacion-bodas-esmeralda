@@ -5,6 +5,11 @@ export interface GuestGroup {
   name: string;
 }
 
+export interface SendChannel {
+  id: string;
+  name: string;
+}
+
 export interface Guest {
   id: string;
   slug: string;
@@ -17,4 +22,5 @@ export interface Guest {
   notes: string | null;
   created_at: string;
   group_id: string | null;
+  channel_id: string | null;
 }

@@ -34,8 +34,21 @@ insert into guest_groups (name)
 values ('Familia'), ('Bohemia'), ('Colonia'), ('Amigos'), ('Trabajo')
 on conflict (name) do nothing;
 
+create table if not exists send_channels (
+  id uuid primary key default gen_random_uuid(),
+  name text unique not null,
+  created_at timestamptz not null default now()
+);
+
+alter table guests add column if not exists channel_id uuid references send_channels(id);
+
+insert into send_channels (name)
+values ('WhatsApp'), ('Correo'), ('Facebook'), ('Instagram'), ('Mensaje de texto')
+on conflict (name) do nothing;
+
 -- Todo el acceso pasa por el backend (service role), nunca por el navegador,
 -- así que RLS se queda activado sin políticas públicas.
 alter table guests enable row level security;
 alter table rsvp_history enable row level security;
 alter table guest_groups enable row level security;
+alter table send_channels enable row level security;

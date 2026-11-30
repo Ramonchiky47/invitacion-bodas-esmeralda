@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { GuestGroup } from "@/lib/types";
+import type { GuestGroup, SendChannel } from "@/lib/types";
 
-const NEW_GROUP_VALUE = "__nuevo__";
+const NEW_VALUE = "__nuevo__";
 
 export default function NewGuestPage() {
   const router = useRouter();
@@ -13,7 +13,9 @@ export default function NewGuestPage() {
   const [email, setEmail] = useState("");
   const [partySize, setPartySize] = useState(1);
   const [groupId, setGroupId] = useState("");
+  const [channelId, setChannelId] = useState("");
   const [groups, setGroups] = useState<GuestGroup[]>([]);
+  const [channels, setChannels] = useState<SendChannel[]>([]);
   const [bulk, setBulk] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -22,10 +24,13 @@ export default function NewGuestPage() {
     fetch("/api/admin/groups")
       .then((res) => res.json())
       .then((data) => setGroups(data.groups ?? []));
+    fetch("/api/admin/channels")
+      .then((res) => res.json())
+      .then((data) => setChannels(data.channels ?? []));
   }, []);
 
   async function handleGroupChange(value: string) {
-    if (value !== NEW_GROUP_VALUE) {
+    if (value !== NEW_VALUE) {
       setGroupId(value);
       return;
     }
@@ -42,6 +47,26 @@ export default function NewGuestPage() {
     setGroupId(group.id);
   }
 
+  async function handleChannelChange(value: string) {
+    if (value !== NEW_VALUE) {
+      setChannelId(value);
+      return;
+    }
+    const name = prompt("Nombre del nuevo canal (ej. TikTok, Llamada):");
+    if (!name?.trim()) return;
+    const res = await fetch("/api/admin/channels", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: name.trim() }),
+    });
+    if (!res.ok) return;
+    const { channel } = await res.json();
+    setChannels((prev) =>
+      prev.some((c) => c.id === channel.id) ? prev : [...prev, channel].sort((a, b) => a.name.localeCompare(b.name))
+    );
+    setChannelId(channel.id);
+  }
+
   async function addOne(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
@@ -49,7 +74,14 @@ export default function NewGuestPage() {
     const res = await fetch("/api/admin/guests", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ full_name: fullName, phone, email, party_size: partySize, group_id: groupId || null }),
+      body: JSON.stringify({
+        full_name: fullName,
+        phone,
+        email,
+        party_size: partySize,
+        group_id: groupId || null,
+        channel_id: channelId || null,
+      }),
     });
     setLoading(false);
     if (res.ok) {
@@ -77,6 +109,7 @@ export default function NewGuestPage() {
           email: mail || undefined,
           party_size: size ? Number(size) : 1,
           group_id: groupId || null,
+          channel_id: channelId || null,
         };
       });
 
@@ -136,7 +169,23 @@ export default function NewGuestPage() {
                   {g.name}
                 </option>
               ))}
-              <option value={NEW_GROUP_VALUE}>+ Nuevo grupo...</option>
+              <option value={NEW_VALUE}>+ Nuevo grupo...</option>
+            </select>
+          </label>
+          <label className="text-sm text-neutral-500 flex items-center gap-3">
+            Enviado por
+            <select
+              value={channelId}
+              onChange={(e) => handleChannelChange(e.target.value)}
+              className="border border-neutral-300 rounded px-3 py-2 flex-1"
+            >
+              <option value="">Sin definir</option>
+              {channels.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+              <option value={NEW_VALUE}>+ Nuevo canal...</option>
             </select>
           </label>
           <label className="text-sm text-neutral-500">
@@ -162,7 +211,7 @@ export default function NewGuestPage() {
           <h2 className="font-display text-2xl text-emerald-mid">Agregar varios a la vez</h2>
           <p className="text-sm text-neutral-500">
             Un invitado por línea: <code>Nombre, teléfono, correo, número de personas</code>. Teléfono, correo y
-            número de personas son opcionales. El grupo que elijas arriba se aplica a toda la lista.
+            número de personas son opcionales. El grupo y el canal que elijas arriba se aplican a toda la lista.
           </p>
           <textarea
             value={bulk}

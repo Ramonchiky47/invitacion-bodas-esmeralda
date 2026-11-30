@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { Guest, GuestGroup, RsvpStatus } from "@/lib/types";
+import type { Guest, GuestGroup, SendChannel, RsvpStatus } from "@/lib/types";
 
 const STATUS_LABEL: Record<RsvpStatus, string> = {
   confirmado: "Asistirá",
@@ -15,7 +15,7 @@ const STATUS_COLOR: Record<RsvpStatus, string> = {
   pendiente: "bg-gold/10 text-gold",
 };
 
-const NEW_GROUP_VALUE = "__nuevo__";
+const NEW_VALUE = "__nuevo__";
 
 function daysSince(dateISO: string): number {
   return Math.floor((Date.now() - new Date(dateISO).getTime()) / 86400000);
@@ -25,15 +25,19 @@ export default function GuestTable({
   guests: initialGuests,
   baseUrl,
   groups: initialGroups,
+  channels: initialChannels,
 }: {
   guests: Guest[];
   baseUrl: string;
   groups: GuestGroup[];
+  channels: SendChannel[];
 }) {
   const [guests, setGuests] = useState(initialGuests);
   const [groups, setGroups] = useState(initialGroups);
+  const [channels, setChannels] = useState(initialChannels);
   const [filter, setFilter] = useState<RsvpStatus | "todos" | "seguimiento">("todos");
   const [groupFilter, setGroupFilter] = useState<string | "todos">("todos");
+  const [channelFilter, setChannelFilter] = useState<string | "todos">("todos");
   const [search, setSearch] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [statusSort, setStatusSort] = useState<"asc" | "desc" | null>(null);
@@ -47,6 +51,7 @@ export default function GuestTable({
       const matchesSearch = g.full_name.toLowerCase().includes(search.toLowerCase());
       if (!matchesSearch) return false;
       if (groupFilter !== "todos" && g.group_id !== groupFilter) return false;
+      if (channelFilter !== "todos" && g.channel_id !== channelFilter) return false;
       if (filter === "todos") return true;
       if (filter === "seguimiento") return g.status === "pendiente" && daysSince(g.created_at) >= 7;
       return g.status === filter;
@@ -60,7 +65,7 @@ export default function GuestTable({
     }
 
     return result;
-  }, [guests, filter, groupFilter, search, statusSort]);
+  }, [guests, filter, groupFilter, channelFilter, search, statusSort]);
 
   function linkFor(slug: string) {
     return `${baseUrl}/invite/${slug}`;
@@ -78,8 +83,19 @@ export default function GuestTable({
     if (res.ok) setGuests((prev) => prev.filter((g) => g.id !== guest.id));
   }
 
+  async function assignField(guest: Guest, field: "group_id" | "channel_id", value: string | null) {
+    const res = await fetch(`/api/admin/guests/${guest.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ [field]: value }),
+    });
+    if (res.ok) {
+      setGuests((prev) => prev.map((g) => (g.id === guest.id ? { ...g, [field]: value } : g)));
+    }
+  }
+
   async function changeGroup(guest: Guest, value: string) {
-    if (value === NEW_GROUP_VALUE) {
+    if (value === NEW_VALUE) {
       const name = prompt("Nombre del nuevo grupo (ej. Bohemia, Familia, Colonia):");
       if (!name?.trim()) return;
       const res = await fetch("/api/admin/groups", {
@@ -90,21 +106,30 @@ export default function GuestTable({
       if (!res.ok) return;
       const { group } = await res.json();
       setGroups((prev) => (prev.some((g) => g.id === group.id) ? prev : [...prev, group].sort((a, b) => a.name.localeCompare(b.name))));
-      await assignGroup(guest, group.id);
+      await assignField(guest, "group_id", group.id);
       return;
     }
-    await assignGroup(guest, value || null);
+    await assignField(guest, "group_id", value || null);
   }
 
-  async function assignGroup(guest: Guest, groupId: string | null) {
-    const res = await fetch(`/api/admin/guests/${guest.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ group_id: groupId }),
-    });
-    if (res.ok) {
-      setGuests((prev) => prev.map((g) => (g.id === guest.id ? { ...g, group_id: groupId } : g)));
+  async function changeChannel(guest: Guest, value: string) {
+    if (value === NEW_VALUE) {
+      const name = prompt("Nombre del nuevo canal (ej. TikTok, Llamada):");
+      if (!name?.trim()) return;
+      const res = await fetch("/api/admin/channels", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim() }),
+      });
+      if (!res.ok) return;
+      const { channel } = await res.json();
+      setChannels((prev) =>
+        prev.some((c) => c.id === channel.id) ? prev : [...prev, channel].sort((a, b) => a.name.localeCompare(b.name))
+      );
+      await assignField(guest, "channel_id", channel.id);
+      return;
     }
+    await assignField(guest, "channel_id", value || null);
   }
 
   return (
@@ -129,6 +154,18 @@ export default function GuestTable({
           ))}
         </select>
         <select
+          value={channelFilter}
+          onChange={(e) => setChannelFilter(e.target.value)}
+          className="border border-neutral-300 rounded px-3 py-1.5 text-sm"
+        >
+          <option value="todos">Todos los canales</option>
+          {channels.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        <select
           value={filter}
           onChange={(e) => setFilter(e.target.value as typeof filter)}
           className="border border-neutral-300 rounded px-3 py-1.5 text-sm"
@@ -147,6 +184,7 @@ export default function GuestTable({
             <th className="p-3">Nombre</th>
             <th className="p-3">Grupo</th>
             <th className="p-3">Contacto</th>
+            <th className="p-3">Enviado por</th>
             <th className="p-3">
               <button
                 type="button"
@@ -183,12 +221,27 @@ export default function GuestTable({
                       {grp.name}
                     </option>
                   ))}
-                  <option value={NEW_GROUP_VALUE}>+ Nuevo grupo...</option>
+                  <option value={NEW_VALUE}>+ Nuevo grupo...</option>
                 </select>
               </td>
               <td className="p-3 text-neutral-500">
                 {g.phone && <div>{g.phone}</div>}
                 {g.email && <div>{g.email}</div>}
+              </td>
+              <td className="p-3">
+                <select
+                  value={g.channel_id ?? ""}
+                  onChange={(e) => changeChannel(g, e.target.value)}
+                  className="border border-neutral-200 rounded px-2 py-1 text-xs text-neutral-600 bg-neutral-50"
+                >
+                  <option value="">Sin definir</option>
+                  {channels.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                  <option value={NEW_VALUE}>+ Nuevo canal...</option>
+                </select>
               </td>
               <td className="p-3">
                 <span className={`px-2 py-1 rounded-full text-xs font-medium ${STATUS_COLOR[g.status]}`}>
@@ -212,7 +265,7 @@ export default function GuestTable({
           ))}
           {filtered.length === 0 && (
             <tr>
-              <td colSpan={7} className="p-6 text-center text-neutral-400">
+              <td colSpan={8} className="p-6 text-center text-neutral-400">
                 Sin resultados
               </td>
             </tr>

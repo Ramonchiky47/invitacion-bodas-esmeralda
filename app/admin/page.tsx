@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { EVENT } from "@/lib/event";
-import type { Guest, GuestGroup } from "@/lib/types";
+import type { Guest, GuestGroup, SendChannel } from "@/lib/types";
 import GuestTable from "./guest-table";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +16,11 @@ async function getGroups(): Promise<GuestGroup[]> {
   return (data as GuestGroup[]) ?? [];
 }
 
+async function getChannels(): Promise<SendChannel[]> {
+  const { data } = await supabaseAdmin().from("send_channels").select("*").order("name");
+  return (data as SendChannel[]) ?? [];
+}
+
 async function getBaseUrl(): Promise<string> {
   const h = await headers();
   const host = h.get("host");
@@ -26,6 +31,7 @@ async function getBaseUrl(): Promise<string> {
 export default async function AdminPage() {
   const guests = await getGuests();
   const groups = await getGroups();
+  const channels = await getChannels();
   const baseUrl = await getBaseUrl();
 
   const counts = {
@@ -56,7 +62,7 @@ export default async function AdminPage() {
 
         <DeadlineBanner pendientes={counts.pendiente} />
 
-        <GuestTable guests={guests} baseUrl={baseUrl} groups={groups} />
+        <GuestTable guests={guests} baseUrl={baseUrl} groups={groups} channels={channels} />
       </div>
     </main>
   );

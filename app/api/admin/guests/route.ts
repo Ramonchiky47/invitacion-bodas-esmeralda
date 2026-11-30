@@ -18,6 +18,7 @@ interface NewGuestInput {
   email?: string;
   party_size?: number;
   group_id?: string | null;
+  channel_id?: string | null;
 }
 
 async function uniqueSlug(db: ReturnType<typeof supabaseAdmin>, name: string): Promise<string> {
@@ -52,6 +53,7 @@ export async function POST(req: Request) {
       email: g.email?.trim() || null,
       party_size: g.party_size && g.party_size > 0 ? g.party_size : 1,
       group_id: g.group_id || null,
+      channel_id: g.channel_id || null,
     });
   }
 
