@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { EVENT } from "@/lib/event";
 import type { Guest } from "@/lib/types";
 import GuestTable from "./guest-table";
 
@@ -47,9 +48,30 @@ export default async function AdminPage() {
           <StatCard label="Pendientes" value={counts.pendiente} tone="gold" />
         </div>
 
+        <DeadlineBanner pendientes={counts.pendiente} />
+
         <GuestTable guests={guests} baseUrl={baseUrl} />
       </div>
     </main>
+  );
+}
+
+function DeadlineBanner({ pendientes }: { pendientes: number }) {
+  const daysLeft = Math.ceil(
+    (new Date(EVENT.rsvpDeadlineISO).getTime() - Date.now()) / 86400000
+  );
+
+  if (pendientes === 0) return null;
+
+  const overdue = daysLeft < 0;
+  const tone = overdue ? "bg-red-50 text-red-700 border-red-200" : "bg-gold/10 text-emerald-mid border-gold/30";
+
+  return (
+    <div className={`border rounded-md p-4 text-sm font-sans ${tone}`}>
+      {overdue
+        ? `La fecha límite de confirmación (${EVENT.rsvpDeadlineLabel}) ya pasó y ${pendientes} invitado(s) siguen pendientes. Es buen momento para volver a escribirles.`
+        : `Quedan ${daysLeft} día(s) para la fecha límite de confirmación (${EVENT.rsvpDeadlineLabel}). ${pendientes} invitado(s) siguen pendientes.`}
+    </div>
   );
 }
 

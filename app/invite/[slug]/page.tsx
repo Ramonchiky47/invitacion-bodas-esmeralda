@@ -100,6 +100,10 @@ export default async function InvitePage({ params }: { params: Promise<{ slug: s
 
           <Divider />
 
+          <p className="font-label text-xs tracking-widest text-gold uppercase">
+            Favor de confirmar antes del {EVENT.rsvpDeadlineLabel}
+          </p>
+
           <RsvpForm slug={guest.slug} initialStatus={guest.status} />
         </div>
       </div>
