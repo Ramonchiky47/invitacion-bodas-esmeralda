@@ -48,6 +48,7 @@ export interface Guest {
   status: RsvpStatus;
   responded_at: string | null;
   notes: string | null;
+  notes_seen: boolean;
   created_at: string;
   group_id: string | null;
   channel_id: string | null;

@@ -83,7 +83,11 @@ export default function GuestTable({
     if (res.ok) setGuests((prev) => prev.filter((g) => g.id !== guest.id));
   }
 
-  async function assignField(guest: Guest, field: "group_id" | "channel_id", value: string | null) {
+  async function assignField(
+    guest: Guest,
+    field: "group_id" | "channel_id" | "notes_seen",
+    value: string | null | boolean
+  ) {
     const res = await fetch(`/api/admin/guests/${guest.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -92,6 +96,11 @@ export default function GuestTable({
     if (res.ok) {
       setGuests((prev) => prev.map((g) => (g.id === guest.id ? { ...g, [field]: value } : g)));
     }
+  }
+
+  function viewNote(guest: Guest) {
+    alert(guest.notes ?? "");
+    if (!guest.notes_seen) assignField(guest, "notes_seen", true);
   }
 
   async function changeGroup(guest: Guest, value: string) {
@@ -198,6 +207,7 @@ export default function GuestTable({
               </button>
             </th>
             <th className="p-3">Días sin respuesta</th>
+            <th className="p-3">Notas</th>
             <th className="p-3">Link</th>
             <th className="p-3"></th>
           </tr>
@@ -252,6 +262,20 @@ export default function GuestTable({
                 {g.status === "pendiente" ? `${daysSince(g.created_at)} días` : "—"}
               </td>
               <td className="p-3">
+                {g.notes ? (
+                  <button
+                    onClick={() => viewNote(g)}
+                    className={`text-xs px-2 py-1 rounded-full ${
+                      g.notes_seen ? "bg-neutral-100 text-neutral-500" : "bg-gold/20 text-gold font-semibold animate-pulse"
+                    }`}
+                  >
+                    {g.notes_seen ? "Ver nota" : "¡Mensaje nuevo!"}
+                  </button>
+                ) : (
+                  <span className="text-neutral-300 text-xs">—</span>
+                )}
+              </td>
+              <td className="p-3">
                 <button onClick={() => copyLink(g)} className="text-emerald-mid underline text-xs">
                   {copiedId === g.id ? "¡Copiado!" : "Copiar link"}
                 </button>
@@ -265,7 +289,7 @@ export default function GuestTable({
           ))}
           {filtered.length === 0 && (
             <tr>
-              <td colSpan={8} className="p-6 text-center text-neutral-400">
+              <td colSpan={9} className="p-6 text-center text-neutral-400">
                 Sin resultados
               </td>
             </tr>

@@ -36,6 +36,10 @@ async function getBaseUrl(): Promise<string> {
   return `${proto}://${host}`;
 }
 
+function sumPeople(list: Guest[]): number {
+  return list.reduce((acc, g) => acc + g.party_size, 0);
+}
+
 export default async function AdminPage({
   searchParams,
 }: {
@@ -52,11 +56,13 @@ export default async function AdminPage({
     getBaseUrl(),
   ]);
 
-  const counts = {
-    confirmado: guests.filter((g) => g.status === "confirmado").length,
-    no_asiste: guests.filter((g) => g.status === "no_asiste").length,
-    pendiente: guests.filter((g) => g.status === "pendiente").length,
+  const byStatus = {
+    confirmado: guests.filter((g) => g.status === "confirmado"),
+    no_asiste: guests.filter((g) => g.status === "no_asiste"),
+    pendiente: guests.filter((g) => g.status === "pendiente"),
   };
+
+  const unseenNotes = guests.filter((g) => g.notes && !g.notes_seen).length;
 
   return (
     <main className="min-h-screen p-6 md:p-10 font-sans">
@@ -96,13 +102,35 @@ export default async function AdminPage({
         {selectedEvent && (
           <>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <StatCard label="Total" value={guests.length} />
-              <StatCard label="Confirmaron" value={counts.confirmado} tone="emerald" />
-              <StatCard label="No asisten" value={counts.no_asiste} tone="red" />
-              <StatCard label="Pendientes" value={counts.pendiente} tone="gold" />
+              <StatCard label="Total" value={guests.length} people={sumPeople(guests)} />
+              <StatCard
+                label="Confirmaron"
+                value={byStatus.confirmado.length}
+                people={sumPeople(byStatus.confirmado)}
+                tone="emerald"
+              />
+              <StatCard
+                label="No asisten"
+                value={byStatus.no_asiste.length}
+                people={sumPeople(byStatus.no_asiste)}
+                tone="red"
+              />
+              <StatCard
+                label="Pendientes"
+                value={byStatus.pendiente.length}
+                people={sumPeople(byStatus.pendiente)}
+                tone="gold"
+              />
             </div>
 
-            <DeadlineBanner event={selectedEvent} pendientes={counts.pendiente} />
+            {unseenNotes > 0 && (
+              <div className="border rounded-md p-4 text-sm font-sans bg-emerald-mid/10 border-emerald-mid/30 text-emerald-mid">
+                Tienes {unseenNotes} mensaje(s) nuevo(s) de invitados — búscalos en la columna &quot;Notas&quot; de la
+                tabla.
+              </div>
+            )}
+
+            <DeadlineBanner event={selectedEvent} pendientes={byStatus.pendiente.length} />
 
             <GuestTable guests={guests} baseUrl={baseUrl} groups={groups} channels={channels} />
           </>
@@ -129,13 +157,26 @@ function DeadlineBanner({ event, pendientes }: { event: EventRecord; pendientes:
   );
 }
 
-function StatCard({ label, value, tone }: { label: string; value: number; tone?: "emerald" | "red" | "gold" }) {
+function StatCard({
+  label,
+  value,
+  people,
+  tone,
+}: {
+  label: string;
+  value: number;
+  people: number;
+  tone?: "emerald" | "red" | "gold";
+}) {
   const color =
     tone === "emerald" ? "text-emerald-mid" : tone === "red" ? "text-red-600" : tone === "gold" ? "text-gold" : "text-neutral-800";
   return (
     <div className="bg-white border border-neutral-200 rounded-md p-4 text-center">
       <p className={`text-2xl font-semibold ${color}`}>{value}</p>
       <p className="text-xs text-neutral-500 uppercase tracking-widest">{label}</p>
+      <p className="text-xs text-neutral-400 mt-1">
+        {people} persona{people === 1 ? "" : "s"}
+      </p>
     </div>
   );
 }

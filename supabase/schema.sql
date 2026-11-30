@@ -10,6 +10,7 @@ create table if not exists guests (
   status text not null default 'pendiente' check (status in ('pendiente', 'confirmado', 'no_asiste')),
   responded_at timestamptz,
   notes text,
+  notes_seen boolean not null default true,
   created_at timestamptz not null default now()
 );
 

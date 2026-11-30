@@ -8,16 +8,17 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   return NextResponse.json({ ok: true });
 }
 
-const PATCHABLE_FIELDS = ["group_id", "channel_id"] as const;
+const REFERENCE_FIELDS = ["group_id", "channel_id"] as const;
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const body = (await req.json().catch(() => null)) ?? {};
 
-  const updates: Record<string, string | null> = {};
-  for (const field of PATCHABLE_FIELDS) {
+  const updates: Record<string, string | null | boolean> = {};
+  for (const field of REFERENCE_FIELDS) {
     if (field in body) updates[field] = body[field] || null;
   }
+  if ("notes_seen" in body) updates.notes_seen = Boolean(body.notes_seen);
 
   if (Object.keys(updates).length === 0) {
     return NextResponse.json({ error: "Nada que actualizar" }, { status: 400 });
