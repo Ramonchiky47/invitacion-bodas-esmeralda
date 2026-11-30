@@ -2,12 +2,12 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { slugify, randomSuffix } from "@/lib/slug";
 
-export async function GET() {
-  const { data, error } = await supabaseAdmin()
-    .from("guests")
-    .select("*")
-    .order("created_at", { ascending: false });
+export async function GET(req: Request) {
+  const eventId = new URL(req.url).searchParams.get("event_id");
+  let query = supabaseAdmin().from("guests").select("*").order("created_at", { ascending: false });
+  if (eventId) query = query.eq("event_id", eventId);
 
+  const { data, error } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ guests: data });
 }
@@ -19,6 +19,7 @@ interface NewGuestInput {
   party_size?: number;
   group_id?: string | null;
   channel_id?: string | null;
+  event_id?: string | null;
 }
 
 async function uniqueSlug(db: ReturnType<typeof supabaseAdmin>, name: string): Promise<string> {
@@ -44,6 +45,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Falta el nombre del invitado" }, { status: 400 });
   }
 
+  if (valid.some((g) => !g.event_id)) {
+    return NextResponse.json({ error: "Falta indicar a qué evento pertenecen" }, { status: 400 });
+  }
+
   const rows = [];
   for (const g of valid) {
     rows.push({
@@ -54,6 +59,7 @@ export async function POST(req: Request) {
       party_size: g.party_size && g.party_size > 0 ? g.party_size : 1,
       group_id: g.group_id || null,
       channel_id: g.channel_id || null,
+      event_id: g.event_id || null,
     });
   }
 

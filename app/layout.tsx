@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "55 Aniversario · Bodas de Esmeralda",
-  description: "Armando Villanueva & Elisa Carrera",
+  title: "Invitaciones",
+  description: "Invitaciones personalizadas con confirmación de asistencia",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

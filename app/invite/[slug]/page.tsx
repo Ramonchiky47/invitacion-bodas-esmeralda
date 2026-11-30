@@ -2,15 +2,48 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getWeatherEstimate } from "@/lib/weather";
-import { EVENT } from "@/lib/event";
+import { formatDateLabel, formatTimeLabel } from "@/lib/format";
 import RsvpForm from "./rsvp-form";
-import type { Guest } from "@/lib/types";
+import { Divider, Ornament } from "./ornament";
+import type { EventRecord, Guest, InvitationTemplate } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-async function getGuest(slug: string): Promise<Guest | null> {
-  const { data } = await supabaseAdmin().from("guests").select("*").eq("slug", slug).maybeSingle();
-  return data as Guest | null;
+const FALLBACK_TEMPLATE: InvitationTemplate = {
+  id: "fallback",
+  name: "Clásico",
+  description: null,
+  bg_color: "#FBF7EE",
+  primary_color: "#1B5E42",
+  accent_color: "#C9A227",
+  text_color: "#1B2B22",
+  font_display: "Cormorant Garamond",
+  motif: "laurel",
+  sort_order: 0,
+};
+
+async function getGuestWithEvent(slug: string) {
+  const db = supabaseAdmin();
+  const { data: guest } = await db.from("guests").select("*").eq("slug", slug).maybeSingle();
+  if (!guest) return null;
+
+  let event: EventRecord | null = null;
+  let template: InvitationTemplate = FALLBACK_TEMPLATE;
+
+  if (guest.event_id) {
+    const { data: eventData } = await db.from("events").select("*").eq("id", guest.event_id).maybeSingle();
+    event = eventData as EventRecord | null;
+    if (event?.template_id) {
+      const { data: templateData } = await db
+        .from("invitation_templates")
+        .select("*")
+        .eq("id", event.template_id)
+        .maybeSingle();
+      if (templateData) template = templateData as InvitationTemplate;
+    }
+  }
+
+  return { guest: guest as Guest, event, template };
 }
 
 export async function generateMetadata({
@@ -19,13 +52,14 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const guest = await getGuest(slug);
-  const name = guest?.full_name ?? "Nuestros invitados";
+  const result = await getGuestWithEvent(slug);
+  const name = result?.guest.full_name ?? "Nuestros invitados";
+  const eventName = result?.event?.name ?? "Invitación";
   return {
-    title: `${EVENT.title} — ${name}`,
-    description: `${EVENT.couple} te invitan a celebrar. ${EVENT.dateLabel}, ${EVENT.venueName}.`,
+    title: `${eventName} — ${name}`,
+    description: `${name}, están cordialmente invitados.`,
     openGraph: {
-      title: EVENT.title,
+      title: eventName,
       description: `${name}, están cordialmente invitados.`,
     },
   };
@@ -33,113 +67,112 @@ export async function generateMetadata({
 
 export default async function InvitePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const guest = await getGuest(slug);
-  if (!guest) notFound();
+  const result = await getGuestWithEvent(slug);
+  if (!result || !result.event) notFound();
 
-  const weather = await getWeatherEstimate(EVENT.city, EVENT.dateISO);
+  const { guest, event, template } = result;
+
+  const weather = event.city && event.event_date ? await getWeatherEstimate(event.city, event.event_date) : null;
+  const fontFamily = `'${template.font_display}', Georgia, serif`;
 
   return (
-    <main className="min-h-screen py-10 px-4 flex items-center justify-center">
-      <div className="relative w-full max-w-xl bg-gradient-to-b from-cream to-[#F6F0E2] border border-gold/70 rounded-sm p-8 md:p-14 font-display text-emerald-deep">
-        <div className="absolute inset-4 border border-gold/40 pointer-events-none" />
+    <main
+      className="min-h-screen py-10 px-4 flex items-center justify-center"
+      style={{ backgroundColor: template.bg_color }}
+    >
+      <link
+        rel="stylesheet"
+        href={`https://fonts.googleapis.com/css2?family=${encodeURIComponent(template.font_display)}:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap`}
+      />
+      <div
+        className="relative w-full max-w-xl rounded-sm p-8 md:p-14"
+        style={{
+          backgroundColor: template.bg_color,
+          border: `1px solid ${template.accent_color}99`,
+          color: template.text_color,
+          fontFamily,
+        }}
+      >
+        <div className="absolute inset-4 pointer-events-none" style={{ border: `1px solid ${template.accent_color}55` }} />
 
         <div className="relative flex flex-col items-center text-center gap-6">
-          <p className="font-label text-xs tracking-[0.3em] text-gold uppercase">55 Aniversario</p>
-          <h1 className="text-4xl md:text-5xl font-semibold text-emerald-mid leading-tight">
-            Bodas de Esmeralda
+          {event.cover_photo_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={event.cover_photo_url}
+              alt={event.name}
+              className="w-40 h-40 object-cover rounded-full"
+              style={{ border: `2px solid ${template.accent_color}` }}
+            />
+          )}
+
+          <Ornament motif={template.motif} accentColor={template.accent_color} primaryColor={template.primary_color} />
+
+          <h1 className="text-4xl md:text-5xl font-semibold leading-tight" style={{ color: template.primary_color }}>
+            {event.name}
           </h1>
 
-          <Divider />
-
-          <p className="text-lg italic text-neutral-600 max-w-md">
-            Con inmensa alegría y gratitud a Dios, celebramos 55 años de amor y compromiso, y los
-            invitamos a acompañarnos en esta ocasión tan especial
-          </p>
+          <Divider color={template.accent_color} />
 
           <div className="flex flex-col items-center gap-1">
-            <p className="text-3xl md:text-4xl italic font-medium">Armando Villanueva</p>
-            <p className="font-label text-sm tracking-widest text-gold">&amp;</p>
-            <p className="text-3xl md:text-4xl italic font-medium">Elisa Carrera</p>
-          </div>
-
-          <Divider />
-
-          <div className="flex flex-col items-center gap-1">
-            <p className="font-label text-sm tracking-widest text-emerald-mid uppercase">
+            <p className="font-sans text-sm tracking-widest uppercase" style={{ color: template.primary_color }}>
               {guest.full_name}
             </p>
             {guest.party_size > 1 && (
-              <p className="text-sm text-neutral-500 font-sans">
-                Esta invitación incluye {guest.party_size} personas
-              </p>
+              <p className="text-sm font-sans opacity-70">Esta invitación incluye {guest.party_size} personas</p>
             )}
           </div>
 
-          <div className="flex flex-col items-center gap-1">
-            <p className="text-2xl md:text-3xl font-semibold">{EVENT.dateLabel}</p>
-            <p className="text-lg italic text-neutral-600">{EVENT.timeLabel}</p>
-          </div>
+          {event.event_date && (
+            <div className="flex flex-col items-center gap-1">
+              <p className="text-2xl md:text-3xl font-semibold">{formatDateLabel(event.event_date)}</p>
+              {event.event_time && <p className="text-lg italic opacity-80">{formatTimeLabel(event.event_time)}</p>}
+            </div>
+          )}
 
-          <div className="flex flex-col items-center gap-1">
-            <p className="font-label text-xs tracking-widest text-gold uppercase">Recepción</p>
-            <p className="text-xl font-medium text-emerald-mid">{EVENT.venueName}</p>
-            <p className="text-base text-neutral-600">{EVENT.venueAddress}</p>
-          </div>
+          {event.venue_name && (
+            <div className="flex flex-col items-center gap-1">
+              <p className="font-sans text-xs tracking-widest uppercase" style={{ color: template.accent_color }}>
+                Lugar
+              </p>
+              <p className="text-xl font-medium" style={{ color: template.primary_color }}>
+                {event.venue_name}
+              </p>
+              {event.venue_address && <p className="text-base opacity-80">{event.venue_address}</p>}
+            </div>
+          )}
 
-          <p className="font-label text-xs tracking-widest text-emerald-mid uppercase">
-            Código de vestimenta: {EVENT.dressCode}
-          </p>
+          {event.dress_code && (
+            <p className="font-sans text-xs tracking-widest uppercase" style={{ color: template.primary_color }}>
+              Código de vestimenta: {event.dress_code}
+            </p>
+          )}
 
-          <WeatherBadge
-            summary={weather.summary}
-            tempMinC={weather.tempMinC}
-            tempMaxC={weather.tempMaxC}
-            chanceOfRain={weather.chanceOfRain}
-            isForecast={weather.source === "forecast"}
+          {weather && (
+            <div
+              className="font-sans text-sm rounded-full px-5 py-2 opacity-80"
+              style={{ backgroundColor: `${template.primary_color}14` }}
+            >
+              {weather.source === "forecast" ? "Pronóstico" : "Clima estimado"}: {weather.summary}, {weather.tempMinC}°–
+              {weather.tempMaxC}°C{weather.chanceOfRain > 0 ? `, ${weather.chanceOfRain}% prob. de lluvia` : ""}
+            </div>
+          )}
+
+          <Divider color={template.accent_color} />
+
+          {event.rsvp_deadline && (
+            <p className="font-sans text-xs tracking-widest uppercase" style={{ color: template.accent_color }}>
+              Favor de confirmar antes del {formatDateLabel(event.rsvp_deadline)}
+            </p>
+          )}
+
+          <RsvpForm
+            slug={guest.slug}
+            initialStatus={guest.status}
+            primaryColor={template.primary_color}
           />
-
-          <Divider />
-
-          <p className="font-label text-xs tracking-widest text-gold uppercase">
-            Favor de confirmar antes del {EVENT.rsvpDeadlineLabel}
-          </p>
-
-          <RsvpForm slug={guest.slug} initialStatus={guest.status} />
         </div>
       </div>
     </main>
-  );
-}
-
-function Divider() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 200 20" className="w-40 h-5">
-      <path d="M0 10 L85 10" stroke="#C9A227" strokeWidth="1" />
-      <rect x="95" y="5" width="10" height="10" transform="rotate(45 100 10)" fill="#C9A227" />
-      <path d="M115 10 L200 10" stroke="#C9A227" strokeWidth="1" />
-    </svg>
-  );
-}
-
-function WeatherBadge({
-  summary,
-  tempMinC,
-  tempMaxC,
-  chanceOfRain,
-  isForecast,
-}: {
-  summary: string;
-  tempMinC: number;
-  tempMaxC: number;
-  chanceOfRain: number;
-  isForecast: boolean;
-}) {
-  return (
-    <div className="font-sans text-sm text-neutral-600 bg-emerald-deep/5 rounded-full px-5 py-2 flex items-center gap-2">
-      <span>
-        {isForecast ? "Pronóstico" : "Clima estimado"}: {summary}, {tempMinC}°–{tempMaxC}°C
-        {chanceOfRain > 0 ? `, ${chanceOfRain}% prob. de lluvia` : ""}
-      </span>
-    </div>
   );
 }

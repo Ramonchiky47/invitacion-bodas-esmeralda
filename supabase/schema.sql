@@ -46,9 +46,45 @@ insert into send_channels (name)
 values ('WhatsApp'), ('Correo'), ('Facebook'), ('Instagram'), ('Mensaje de texto')
 on conflict (name) do nothing;
 
+create table if not exists invitation_templates (
+  id uuid primary key default gen_random_uuid(),
+  name text unique not null,
+  description text,
+  bg_color text not null,
+  primary_color text not null,
+  accent_color text not null,
+  text_color text not null,
+  font_display text not null default 'Cormorant Garamond',
+  motif text not null default 'laurel',
+  sort_order int not null default 0
+);
+
+create table if not exists events (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  venue_name text,
+  venue_address text,
+  city text,
+  event_date date,
+  event_time text,
+  dress_code text,
+  rsvp_deadline date,
+  cover_photo_url text,
+  template_id uuid references invitation_templates(id),
+  created_at timestamptz not null default now()
+);
+
+alter table guests add column if not exists event_id uuid references events(id);
+
+insert into storage.buckets (id, name, public)
+values ('event-photos', 'event-photos', true)
+on conflict (id) do nothing;
+
 -- Todo el acceso pasa por el backend (service role), nunca por el navegador,
 -- así que RLS se queda activado sin políticas públicas.
 alter table guests enable row level security;
 alter table rsvp_history enable row level security;
 alter table guest_groups enable row level security;
 alter table send_channels enable row level security;
+alter table invitation_templates enable row level security;
+alter table events enable row level security;

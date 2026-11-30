@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { GuestGroup, SendChannel } from "@/lib/types";
 
 const NEW_VALUE = "__nuevo__";
 
-export default function NewGuestPage() {
+function NewGuestForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const eventId = searchParams.get("event");
+
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -67,6 +70,11 @@ export default function NewGuestPage() {
     setChannelId(channel.id);
   }
 
+  function backToAdmin() {
+    router.push(eventId ? `/admin?event=${eventId}` : "/admin");
+    router.refresh();
+  }
+
   async function addOne(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
@@ -81,12 +89,12 @@ export default function NewGuestPage() {
         party_size: partySize,
         group_id: groupId || null,
         channel_id: channelId || null,
+        event_id: eventId,
       }),
     });
     setLoading(false);
     if (res.ok) {
-      router.push("/admin");
-      router.refresh();
+      backToAdmin();
     } else {
       const data = await res.json().catch(() => ({}));
       setError(data.error ?? "No se pudo agregar al invitado");
@@ -110,6 +118,7 @@ export default function NewGuestPage() {
           party_size: size ? Number(size) : 1,
           group_id: groupId || null,
           channel_id: channelId || null,
+          event_id: eventId,
         };
       });
 
@@ -120,8 +129,7 @@ export default function NewGuestPage() {
     });
     setLoading(false);
     if (res.ok) {
-      router.push("/admin");
-      router.refresh();
+      backToAdmin();
     } else {
       const data = await res.json().catch(() => ({}));
       setError(data.error ?? "No se pudo agregar a los invitados");
@@ -131,9 +139,19 @@ export default function NewGuestPage() {
   return (
     <main className="min-h-screen p-6 md:p-10 font-sans">
       <div className="max-w-2xl mx-auto flex flex-col gap-10">
-        <a href="/admin" className="text-emerald-mid text-sm underline">
+        <a href={eventId ? `/admin?event=${eventId}` : "/admin"} className="text-emerald-mid text-sm underline">
           ← Volver al panel
         </a>
+
+        {!eventId && (
+          <p className="text-red-600 text-sm">
+            Falta indicar el evento.{" "}
+            <a href="/admin/events" className="underline">
+              Ve a Eventos
+            </a>{" "}
+            y entra desde &quot;Ver invitados&quot; para agregar invitados a uno en específico.
+          </p>
+        )}
 
         <form onSubmit={addOne} className="bg-white border border-neutral-200 rounded-md p-6 flex flex-col gap-3">
           <h2 className="font-display text-2xl text-emerald-mid">Agregar un invitado</h2>
@@ -200,7 +218,7 @@ export default function NewGuestPage() {
           </label>
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !eventId}
             className="bg-emerald-mid text-cream rounded px-4 py-2 font-label text-sm tracking-widest uppercase disabled:opacity-50"
           >
             Agregar
@@ -222,7 +240,7 @@ export default function NewGuestPage() {
           />
           <button
             type="submit"
-            disabled={loading || !bulk.trim()}
+            disabled={loading || !bulk.trim() || !eventId}
             className="bg-emerald-mid text-cream rounded px-4 py-2 font-label text-sm tracking-widest uppercase disabled:opacity-50"
           >
             Agregar lista
@@ -232,5 +250,13 @@ export default function NewGuestPage() {
         {error && <p className="text-red-600 text-sm">{error}</p>}
       </div>
     </main>
+  );
+}
+
+export default function NewGuestPage() {
+  return (
+    <Suspense fallback={null}>
+      <NewGuestForm />
+    </Suspense>
   );
 }

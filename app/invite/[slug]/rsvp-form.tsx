@@ -9,7 +9,15 @@ const OPTIONS: { value: RsvpStatus; label: string }[] = [
   { value: "pendiente", label: "Estoy pendiente" },
 ];
 
-export default function RsvpForm({ slug, initialStatus }: { slug: string; initialStatus: RsvpStatus }) {
+export default function RsvpForm({
+  slug,
+  initialStatus,
+  primaryColor,
+}: {
+  slug: string;
+  initialStatus: RsvpStatus;
+  primaryColor: string;
+}) {
   const [status, setStatus] = useState<RsvpStatus>(initialStatus);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,11 +51,12 @@ export default function RsvpForm({ slug, initialStatus }: { slug: string; initia
               type="button"
               disabled={saving}
               onClick={() => respond(opt.value)}
-              className={`font-label text-sm tracking-widest uppercase px-5 py-3 rounded-full border transition disabled:opacity-50 ${
-                active
-                  ? "bg-emerald-mid text-cream border-emerald-mid"
-                  : "bg-transparent text-emerald-mid border-emerald-mid/50 hover:border-emerald-mid"
-              }`}
+              className="font-sans text-sm tracking-widest uppercase px-5 py-3 rounded-full border transition disabled:opacity-50"
+              style={{
+                backgroundColor: active ? primaryColor : "transparent",
+                color: active ? "#FBF7EE" : primaryColor,
+                borderColor: primaryColor,
+              }}
             >
               {opt.label}
             </button>
@@ -55,7 +64,7 @@ export default function RsvpForm({ slug, initialStatus }: { slug: string; initia
         })}
       </div>
       {error && <p className="text-red-600 text-sm font-sans">{error}</p>}
-      <p className="text-sm italic text-neutral-500 font-display">
+      <p className="text-sm italic opacity-70">
         {status === "confirmado" && "¡Gracias por confirmar! Te esperamos."}
         {status === "no_asiste" && "Gracias por avisarnos, te extrañaremos."}
         {status === "pendiente" && "Puedes confirmar cuando gustes."}

@@ -1,13 +1,21 @@
 import { headers } from "next/headers";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { EVENT } from "@/lib/event";
-import type { Guest, GuestGroup, SendChannel } from "@/lib/types";
+import { formatDateLabel } from "@/lib/format";
+import type { EventRecord, Guest, GuestGroup, SendChannel } from "@/lib/types";
 import GuestTable from "./guest-table";
+import EventSwitcher from "./event-switcher";
 
 export const dynamic = "force-dynamic";
 
-async function getGuests(): Promise<Guest[]> {
-  const { data } = await supabaseAdmin().from("guests").select("*").order("created_at", { ascending: false });
+async function getEvents(): Promise<EventRecord[]> {
+  const { data } = await supabaseAdmin().from("events").select("*").order("created_at", { ascending: false });
+  return (data as EventRecord[]) ?? [];
+}
+
+async function getGuests(eventId: string | null): Promise<Guest[]> {
+  let query = supabaseAdmin().from("guests").select("*").order("created_at", { ascending: false });
+  if (eventId) query = query.eq("event_id", eventId);
+  const { data } = await query;
   return (data as Guest[]) ?? [];
 }
 
@@ -28,11 +36,21 @@ async function getBaseUrl(): Promise<string> {
   return `${proto}://${host}`;
 }
 
-export default async function AdminPage() {
-  const guests = await getGuests();
-  const groups = await getGroups();
-  const channels = await getChannels();
-  const baseUrl = await getBaseUrl();
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ event?: string }>;
+}) {
+  const { event: eventParam } = await searchParams;
+  const events = await getEvents();
+  const selectedEvent = events.find((e) => e.id === eventParam) ?? events[0] ?? null;
+
+  const [guests, groups, channels, baseUrl] = await Promise.all([
+    getGuests(selectedEvent?.id ?? null),
+    getGroups(),
+    getChannels(),
+    getBaseUrl(),
+  ]);
 
   const counts = {
     confirmado: guests.filter((g) => g.status === "confirmado").length,
@@ -44,45 +62,69 @@ export default async function AdminPage() {
     <main className="min-h-screen p-6 md:p-10 font-sans">
       <div className="max-w-5xl mx-auto flex flex-col gap-6">
         <div className="flex items-center justify-between flex-wrap gap-4">
-          <h1 className="font-display text-3xl text-emerald-mid">Invitados · 55 Aniversario</h1>
-          <a
-            href="/admin/guests/new"
-            className="bg-emerald-mid text-cream rounded px-4 py-2 font-label text-sm tracking-widest uppercase"
-          >
-            + Agregar invitados
-          </a>
+          <div className="flex flex-col gap-2">
+            <h1 className="font-display text-3xl text-emerald-mid">
+              Invitados {selectedEvent ? `· ${selectedEvent.name}` : ""}
+            </h1>
+            {events.length > 0 && <EventSwitcher events={events} selectedId={selectedEvent?.id ?? null} />}
+          </div>
+          <div className="flex gap-3">
+            <a href="/admin/events" className="text-emerald-mid text-sm underline self-center">
+              Administrar eventos
+            </a>
+            {selectedEvent && (
+              <a
+                href={`/admin/guests/new?event=${selectedEvent.id}`}
+                className="bg-emerald-mid text-cream rounded px-4 py-2 font-label text-sm tracking-widest uppercase"
+              >
+                + Agregar invitados
+              </a>
+            )}
+          </div>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <StatCard label="Total" value={guests.length} />
-          <StatCard label="Confirmaron" value={counts.confirmado} tone="emerald" />
-          <StatCard label="No asisten" value={counts.no_asiste} tone="red" />
-          <StatCard label="Pendientes" value={counts.pendiente} tone="gold" />
-        </div>
+        {!selectedEvent && (
+          <p className="text-neutral-500">
+            Todavía no hay ningún evento creado.{" "}
+            <a href="/admin/events/new" className="text-emerald-mid underline">
+              Crea el primero
+            </a>
+            .
+          </p>
+        )}
 
-        <DeadlineBanner pendientes={counts.pendiente} />
+        {selectedEvent && (
+          <>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <StatCard label="Total" value={guests.length} />
+              <StatCard label="Confirmaron" value={counts.confirmado} tone="emerald" />
+              <StatCard label="No asisten" value={counts.no_asiste} tone="red" />
+              <StatCard label="Pendientes" value={counts.pendiente} tone="gold" />
+            </div>
 
-        <GuestTable guests={guests} baseUrl={baseUrl} groups={groups} channels={channels} />
+            <DeadlineBanner event={selectedEvent} pendientes={counts.pendiente} />
+
+            <GuestTable guests={guests} baseUrl={baseUrl} groups={groups} channels={channels} />
+          </>
+        )}
       </div>
     </main>
   );
 }
 
-function DeadlineBanner({ pendientes }: { pendientes: number }) {
-  const daysLeft = Math.ceil(
-    (new Date(EVENT.rsvpDeadlineISO).getTime() - Date.now()) / 86400000
-  );
+function DeadlineBanner({ event, pendientes }: { event: EventRecord; pendientes: number }) {
+  if (!event.rsvp_deadline || pendientes === 0) return null;
 
-  if (pendientes === 0) return null;
-
+  const daysLeft = Math.ceil((new Date(event.rsvp_deadline).getTime() - Date.now()) / 86400000);
   const overdue = daysLeft < 0;
   const tone = overdue ? "bg-red-50 text-red-700 border-red-200" : "bg-gold/10 text-emerald-mid border-gold/30";
+  const deadlineLabel = formatDateLabel(event.rsvp_deadline);
 
   return (
     <div className={`border rounded-md p-4 text-sm font-sans ${tone}`}>
       {overdue
-        ? `La fecha límite de confirmación (${EVENT.rsvpDeadlineLabel}) ya pasó y ${pendientes} invitado(s) siguen pendientes. Es buen momento para volver a escribirles.`
-        : `Quedan ${daysLeft} día(s) para la fecha límite de confirmación (${EVENT.rsvpDeadlineLabel}). ${pendientes} invitado(s) siguen pendientes.`}
+        ? `La fecha límite de confirmación (${deadlineLabel}) ya pasó y ${pendientes} invitado(s) siguen pendientes. Es buen momento para volver a escribirles.`
+        : `Quedan ${daysLeft} día(s) para la fecha límite de confirmación (${deadlineLabel}). ${pendientes} invitado(s) siguen pendientes.`}
     </div>
   );
 }
