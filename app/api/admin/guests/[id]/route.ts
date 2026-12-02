@@ -9,16 +9,28 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
 }
 
 const REFERENCE_FIELDS = ["group_id", "channel_id"] as const;
+const TEXT_FIELDS = ["full_name", "phone", "email"] as const;
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const body = (await req.json().catch(() => null)) ?? {};
 
-  const updates: Record<string, string | null | boolean> = {};
+  const updates: Record<string, string | number | null | boolean> = {};
   for (const field of REFERENCE_FIELDS) {
     if (field in body) updates[field] = body[field] || null;
   }
+  for (const field of TEXT_FIELDS) {
+    if (field in body) updates[field] = typeof body[field] === "string" ? body[field].trim() || null : null;
+  }
+  if ("party_size" in body) {
+    const size = Number(body.party_size);
+    updates.party_size = size > 0 ? size : 1;
+  }
   if ("notes_seen" in body) updates.notes_seen = Boolean(body.notes_seen);
+
+  if ("full_name" in updates && !updates.full_name) {
+    return NextResponse.json({ error: "El nombre no puede quedar vacío" }, { status: 400 });
+  }
 
   if (Object.keys(updates).length === 0) {
     return NextResponse.json({ error: "Nada que actualizar" }, { status: 400 });

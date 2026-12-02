@@ -276,19 +276,26 @@ export default function GuestTable({
                 )}
               </td>
               <td className="p-3">
-                <div className="flex flex-col gap-1">
-                  <button onClick={() => copyLink(g)} className="text-emerald-mid underline text-xs text-left">
+                <div className="flex items-center gap-2 whitespace-nowrap">
+                  <button onClick={() => copyLink(g)} className="text-emerald-mid underline text-xs">
                     {copiedId === g.id ? "¡Copiado!" : "Copiar link"}
                   </button>
+                  <span className="text-neutral-300">·</span>
                   <a href={linkFor(g.slug)} target="_blank" rel="noreferrer" className="text-emerald-mid underline text-xs">
                     Ver invitación
                   </a>
                 </div>
               </td>
               <td className="p-3">
-                <button onClick={() => deleteGuest(g)} className="text-red-500 text-xs">
-                  Eliminar
-                </button>
+                <div className="flex items-center gap-2 whitespace-nowrap">
+                  <a href={`/admin/guests/${g.id}/edit`} className="text-emerald-mid underline text-xs">
+                    Editar
+                  </a>
+                  <span className="text-neutral-300">·</span>
+                  <button onClick={() => deleteGuest(g)} className="text-red-500 text-xs">
+                    Eliminar
+                  </button>
+                </div>
               </td>
             </tr>
           ))}
