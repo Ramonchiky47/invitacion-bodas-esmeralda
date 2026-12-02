@@ -148,7 +148,13 @@ export default async function AdminPage({
 
             <DeadlineBanner event={selectedEvent} pendientes={byStatus.pendiente.length} />
 
-            <GuestTable guests={guests} baseUrl={baseUrl} groups={groups} channels={channels} />
+            <GuestTable
+              guests={guests}
+              baseUrl={baseUrl}
+              groups={groups}
+              channels={channels}
+              invitationMessage={selectedEvent.invitation_message}
+            />
           </>
         )}
       </div>

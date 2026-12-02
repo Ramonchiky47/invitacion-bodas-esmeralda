@@ -10,6 +10,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
 
 const REFERENCE_FIELDS = ["group_id", "channel_id"] as const;
 const TEXT_FIELDS = ["full_name", "phone", "email"] as const;
+const VALID_STATUSES = ["pendiente", "confirmado", "no_asiste"];
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -28,6 +29,16 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
   if ("notes_seen" in body) updates.notes_seen = Boolean(body.notes_seen);
 
+  let statusChange: string | null = null;
+  if ("status" in body) {
+    if (!VALID_STATUSES.includes(body.status)) {
+      return NextResponse.json({ error: "Estado inválido" }, { status: 400 });
+    }
+    statusChange = body.status;
+    updates.status = body.status;
+    updates.responded_at = new Date().toISOString();
+  }
+
   if ("full_name" in updates && !updates.full_name) {
     return NextResponse.json({ error: "El nombre no puede quedar vacío" }, { status: 400 });
   }
@@ -36,8 +47,14 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json({ error: "Nada que actualizar" }, { status: 400 });
   }
 
-  const { data, error } = await supabaseAdmin().from("guests").update(updates).eq("id", id).select().single();
+  const db = supabaseAdmin();
+  const { data, error } = await db.from("guests").update(updates).eq("id", id).select().single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  if (statusChange) {
+    await db.from("rsvp_history").insert({ guest_id: id, status: statusChange });
+  }
+
   return NextResponse.json({ guest: data });
 }

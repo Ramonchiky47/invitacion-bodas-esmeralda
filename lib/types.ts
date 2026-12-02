@@ -34,6 +34,7 @@ export interface EventRecord {
   dress_code: string | null;
   rsvp_deadline: string | null;
   cover_photo_url: string | null;
+  invitation_message: string | null;
   template_id: string | null;
   created_at: string;
 }

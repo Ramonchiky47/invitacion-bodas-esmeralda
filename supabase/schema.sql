@@ -71,6 +71,7 @@ create table if not exists events (
   dress_code text,
   rsvp_deadline date,
   cover_photo_url text,
+  invitation_message text,
   template_id uuid references invitation_templates(id),
   created_at timestamptz not null default now()
 );

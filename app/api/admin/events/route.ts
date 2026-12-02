@@ -27,6 +27,7 @@ export async function POST(req: Request) {
       dress_code: body.dress_code || null,
       rsvp_deadline: body.rsvp_deadline || null,
       template_id: body.template_id || null,
+      invitation_message: body.invitation_message || null,
     })
     .select()
     .single();

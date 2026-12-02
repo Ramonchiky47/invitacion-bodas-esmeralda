@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { Guest, GuestGroup, SendChannel, RsvpStatus } from "@/lib/types";
+import { buildWhatsAppLink } from "@/lib/whatsapp";
 
 const STATUS_LABEL: Record<RsvpStatus, string> = {
   confirmado: "Asistirá",
@@ -26,11 +27,13 @@ export default function GuestTable({
   baseUrl,
   groups: initialGroups,
   channels: initialChannels,
+  invitationMessage,
 }: {
   guests: Guest[];
   baseUrl: string;
   groups: GuestGroup[];
   channels: SendChannel[];
+  invitationMessage: string | null;
 }) {
   const [guests, setGuests] = useState(initialGuests);
   const [groups, setGroups] = useState(initialGroups);
@@ -40,6 +43,7 @@ export default function GuestTable({
   const [channelFilter, setChannelFilter] = useState<string | "todos">("todos");
   const [search, setSearch] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
   const [statusSort, setStatusSort] = useState<"asc" | "desc" | null>(null);
 
   function toggleStatusSort() {
@@ -71,10 +75,21 @@ export default function GuestTable({
     return `${baseUrl}/invite/${slug}`;
   }
 
+  function messageFor(guest: Guest) {
+    const base = invitationMessage?.trim();
+    return base ? `${base}\n\n${linkFor(guest.slug)}` : linkFor(guest.slug);
+  }
+
   async function copyLink(guest: Guest) {
     await navigator.clipboard.writeText(linkFor(guest.slug));
     setCopiedId(guest.id);
     setTimeout(() => setCopiedId(null), 1500);
+  }
+
+  async function copyMessage(guest: Guest) {
+    await navigator.clipboard.writeText(messageFor(guest));
+    setCopiedMessageId(guest.id);
+    setTimeout(() => setCopiedMessageId(null), 1500);
   }
 
   async function deleteGuest(guest: Guest) {
@@ -85,7 +100,7 @@ export default function GuestTable({
 
   async function assignField(
     guest: Guest,
-    field: "group_id" | "channel_id" | "notes_seen",
+    field: "group_id" | "channel_id" | "notes_seen" | "status",
     value: string | null | boolean
   ) {
     const res = await fetch(`/api/admin/guests/${guest.id}`, {
@@ -96,6 +111,12 @@ export default function GuestTable({
     if (res.ok) {
       setGuests((prev) => prev.map((g) => (g.id === guest.id ? { ...g, [field]: value } : g)));
     }
+  }
+
+  async function changeStatus(guest: Guest, value: RsvpStatus) {
+    if (value === guest.status) return;
+    if (!confirm(`¿Marcar a ${guest.full_name} como "${STATUS_LABEL[value]}"? (ej. porque confirmó por teléfono)`)) return;
+    await assignField(guest, "status", value);
   }
 
   function viewNote(guest: Guest) {
@@ -254,9 +275,18 @@ export default function GuestTable({
                 </select>
               </td>
               <td className="p-3">
-                <span className={`px-2 py-1 rounded-full text-xs font-medium ${STATUS_COLOR[g.status]}`}>
-                  {STATUS_LABEL[g.status]}
-                </span>
+                <select
+                  value={g.status}
+                  onChange={(e) => changeStatus(g, e.target.value as RsvpStatus)}
+                  title="Cambiar manualmente (ej. si confirmó por teléfono)"
+                  className={`px-2 py-1 rounded-full text-xs font-medium border-0 cursor-pointer ${STATUS_COLOR[g.status]}`}
+                >
+                  {(Object.keys(STATUS_LABEL) as RsvpStatus[]).map((s) => (
+                    <option key={s} value={s}>
+                      {STATUS_LABEL[s]}
+                    </option>
+                  ))}
+                </select>
               </td>
               <td className="p-3 text-neutral-500">
                 {g.status === "pendiente" ? `${daysSince(g.created_at)} días` : "—"}
@@ -276,14 +306,30 @@ export default function GuestTable({
                 )}
               </td>
               <td className="p-3">
-                <div className="flex items-center gap-2 whitespace-nowrap">
-                  <button onClick={() => copyLink(g)} className="text-emerald-mid underline text-xs">
-                    {copiedId === g.id ? "¡Copiado!" : "Copiar link"}
-                  </button>
-                  <span className="text-neutral-300">·</span>
-                  <a href={linkFor(g.slug)} target="_blank" rel="noreferrer" className="text-emerald-mid underline text-xs">
-                    Ver invitación
-                  </a>
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center gap-2 whitespace-nowrap">
+                    <button onClick={() => copyLink(g)} className="text-emerald-mid underline text-xs">
+                      {copiedId === g.id ? "¡Copiado!" : "Copiar link"}
+                    </button>
+                    <span className="text-neutral-300">·</span>
+                    <a href={linkFor(g.slug)} target="_blank" rel="noreferrer" className="text-emerald-mid underline text-xs">
+                      Ver invitación
+                    </a>
+                  </div>
+                  <div className="flex items-center gap-2 whitespace-nowrap">
+                    <a
+                      href={buildWhatsAppLink(g.phone, messageFor(g))}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-emerald-mid underline text-xs"
+                    >
+                      WhatsApp
+                    </a>
+                    <span className="text-neutral-300">·</span>
+                    <button onClick={() => copyMessage(g)} className="text-emerald-mid underline text-xs">
+                      {copiedMessageId === g.id ? "¡Copiado!" : "Copiar mensaje"}
+                    </button>
+                  </div>
                 </div>
               </td>
               <td className="p-3">

@@ -12,6 +12,7 @@ const EDITABLE_FIELDS = [
   "rsvp_deadline",
   "template_id",
   "cover_photo_url",
+  "invitation_message",
 ] as const;
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {

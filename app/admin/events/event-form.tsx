@@ -18,6 +18,7 @@ export default function EventForm({ initial }: { initial?: EventRecord }) {
   const [rsvpDeadline, setRsvpDeadline] = useState(initial?.rsvp_deadline ?? "");
   const [templateId, setTemplateId] = useState(initial?.template_id ?? "");
   const [coverPhotoUrl, setCoverPhotoUrl] = useState(initial?.cover_photo_url ?? "");
+  const [invitationMessage, setInvitationMessage] = useState(initial?.invitation_message ?? "");
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -43,6 +44,7 @@ export default function EventForm({ initial }: { initial?: EventRecord }) {
       dress_code: dressCode,
       rsvp_deadline: rsvpDeadline || null,
       template_id: templateId || null,
+      invitation_message: invitationMessage,
     };
 
     const res = await fetch(isEdit ? `/api/admin/events/${initial!.id}` : "/api/admin/events", {
@@ -146,6 +148,17 @@ export default function EventForm({ initial }: { initial?: EventRecord }) {
           />
         </label>
       </div>
+
+      <label className="text-sm text-neutral-500 flex flex-col gap-1">
+        Mensaje para enviar (WhatsApp/correo) — el link se agrega automáticamente al final
+        <textarea
+          value={invitationMessage}
+          onChange={(e) => setInvitationMessage(e.target.value)}
+          rows={6}
+          placeholder="Con mucho cariño te invitamos a..."
+          className="border border-neutral-300 rounded px-3 py-2 font-sans text-sm"
+        />
+      </label>
 
       <div>
         <p className="text-sm text-neutral-500 mb-2">Plantilla de invitación</p>
