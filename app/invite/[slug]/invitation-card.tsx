@@ -29,6 +29,7 @@ export function InvitationCard({
   preview?: boolean;
 }) {
   const fontFamily = `'${template.font_display}', Georgia, serif`;
+  const hasHeroPhoto = Boolean(event.cover_photo_url);
 
   return (
     <main
@@ -47,7 +48,7 @@ export function InvitationCard({
       )}
 
       <div
-        className="relative w-full max-w-xl rounded-sm p-8 md:p-14"
+        className="relative w-full max-w-xl rounded-sm overflow-hidden"
         style={{
           backgroundColor: template.bg_color,
           border: `1px solid ${template.accent_color}99`,
@@ -55,26 +56,26 @@ export function InvitationCard({
           fontFamily,
         }}
       >
-        <div className="absolute inset-4 pointer-events-none" style={{ border: `1px solid ${template.accent_color}55` }} />
+        {hasHeroPhoto && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={event.cover_photo_url!} alt={event.name} className="w-full h-auto block" />
+        )}
 
-        <div className="relative flex flex-col items-center text-center gap-6">
-          {event.cover_photo_url && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={event.cover_photo_url}
-              alt={event.name}
-              className="w-40 h-40 object-cover rounded-full"
-              style={{ border: `2px solid ${template.accent_color}` }}
-            />
+        <div className="relative p-8 md:p-14">
+          {!hasHeroPhoto && (
+            <div className="absolute inset-4 pointer-events-none" style={{ border: `1px solid ${template.accent_color}55` }} />
           )}
 
-          <Ornament motif={template.motif} accentColor={template.accent_color} primaryColor={template.primary_color} />
-
-          <h1 className="text-4xl md:text-5xl font-semibold leading-tight" style={{ color: template.primary_color }}>
-            {event.name}
-          </h1>
-
-          <Divider color={template.accent_color} />
+          <div className="relative flex flex-col items-center text-center gap-6">
+            {!hasHeroPhoto && (
+              <>
+                <Ornament motif={template.motif} accentColor={template.accent_color} primaryColor={template.primary_color} />
+                <h1 className="text-4xl md:text-5xl font-semibold leading-tight" style={{ color: template.primary_color }}>
+                  {event.name}
+                </h1>
+                <Divider color={template.accent_color} />
+              </>
+            )}
 
           <div className="flex flex-col items-center gap-1">
             <p className="font-sans text-sm tracking-widest uppercase" style={{ color: template.primary_color }}>
@@ -126,7 +127,8 @@ export function InvitationCard({
             </p>
           )}
 
-          <RsvpForm slug={slug} initialStatus={status} primaryColor={template.primary_color} preview={preview} />
+            <RsvpForm slug={slug} initialStatus={status} primaryColor={template.primary_color} preview={preview} />
+          </div>
         </div>
       </div>
     </main>
